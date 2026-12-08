@@ -5,7 +5,7 @@
 
   var sheet = document.createElement('link');
   sheet.rel = 'stylesheet';
-  sheet.href = 'css/' + size + '.css';
+  sheet.href = 'css/' + size + '.css?v=2';
   document.head.insertBefore(sheet, document.getElementById('extra'));
   document.body.insertAdjacentHTML('afterbegin', document.getElementById(size).textContent);
   Object.keys(sizes).forEach(function (k) { document.querySelector('script#' + k).remove(); });
@@ -46,7 +46,7 @@
       '%;width:' + (18 + i * 7 % 20) + 'px;animation-duration:' + (7 + i % 5) + 's;animation-delay:-' + (i * 1.7).toFixed(1) + 's">';
   }
   cover.innerHTML = '<div class="rs-words"><div class="rs-small rs-top">The wedding of</div>' +
-    '<div class="rs-frame"><img class="rs-pic" alt="Roshni and Swarup" src="images/couple.jpg">' +
+    '<div class="rs-frame"><img class="rs-pic" alt="Roshni and Swarup" src="images/couple.jpg?v=2">' +
     '<img class="rs-gold" alt="" src="images/frame.webp"></div>' +
     '<div class="rs-names">Roshni <em>&amp;</em> Swarup</div>' +
     '<div class="rs-small rs-date">25 December 2026</div><button type="button">Open our invitation</button></div>' + petals;
@@ -76,22 +76,6 @@
       if (el.animate) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 5000, easing: 'ease-out' });
     });
   }
-
-  /* ---------- RSVP on WhatsApp ---------- */
-  var form = document.querySelector('#rs-rsvp form');
-  var attend = document.getElementById('rs-attend');
-  attend.addEventListener('change', function () { document.querySelector('.rs-guests').style.display = attend.value === 'yes' ? '' : 'none'; });
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var yes = attend.value === 'yes';
-    var message = document.getElementById('rs-msg').value.trim();
-    var lines = ['Wedding RSVP: Roshni & Swarup', 'Name: ' + document.getElementById('rs-name').value.trim(), 'Attending: ' + (yes ? 'Yes' : 'No')];
-    if (yes) lines.push('Guests with me: ' + (document.getElementById('rs-count').value || '0'));
-    if (message) lines.push('Message: ' + message);
-    var chosen = e.submitter || form.querySelector('button[data-number]');
-    var url = 'https://wa.me/' + chosen.getAttribute('data-number') + '?text=' + encodeURIComponent(lines.join('\n'));
-    if (!window.open(url, '_blank')) window.location.href = url;
-  });
 
   /* ---------- countdown to 25 December 2026, 1:30 PM in Dhaka ---------- */
   var when = Date.parse('2026-12-25T13:30:00+06:00');
