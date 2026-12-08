@@ -203,7 +203,7 @@
 
       if (newW <= 1 || newH <= 1) return;
 
-      dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+      dpr = Math.max(0.75, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(3500000 / (newW * newH))));
       const pixelW = Math.max(1, Math.round(newW * dpr));
       const pixelH = Math.max(1, Math.round(newH * dpr));
       if (canvas.width !== pixelW) canvas.width = pixelW;

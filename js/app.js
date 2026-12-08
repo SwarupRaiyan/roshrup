@@ -56,9 +56,26 @@
     if (song.paused && !pausedByGuest) song.play();
     window.scrollTo(0, 0);
     cover.classList.add('rs-open');
+    scene();
     setTimeout(function () { cover.remove(); root.style.overflow = ''; }, 1550);
   };
   document.body.appendChild(cover);
+
+  /* ---------- the opening scene: sky fades in, palace and garden rise ---------- */
+  function scene() {
+    [['.x-ylj85k', 'translateY(1000px) scale(1.5)', 5000],
+     ['.x-18gievs', 'translateY(600px) rotate(12deg)', 5200],
+     ['.x-11zh7yv', 'translateY(600px) rotate(15deg)', 5200],
+     ['.x-1peofkq', 'translateY(600px) rotate(-10deg)', 5200]].forEach(function (part) {
+      all(part[0]).forEach(function (el) {
+        if (el.animate) el.animate([{ transform: part[1] }, { transform: 'translateY(0px)' }],
+          { duration: part[2], easing: 'cubic-bezier(.16,1,.3,1)', composite: 'add' });
+      });
+    });
+    all('.x-1b0kpk6').forEach(function (el) {
+      if (el.animate) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 5000, easing: 'ease-out' });
+    });
+  }
 
   /* ---------- RSVP on WhatsApp ---------- */
   var form = document.querySelector('#rs-rsvp form');
@@ -88,29 +105,68 @@
   count();
   setInterval(count, 1000);
 
-  /* ---------- the names drift down as you scroll ---------- */
+  /* ---------- everything that moves with your scrolling ---------- */
   var names = all('[data-m="names"]');
-  function drift() {
-    names.forEach(function (el) { el.style.transform = 'translateX(-50%) translateY(' + window.scrollY * 0.5 + 'px)'; });
-  }
-  addEventListener('scroll', drift, { passive: true });
-  drift();
-
-  /* ---------- the ships sail in and rock gently ---------- */
-  all('[data-m="ship"]').forEach(function (ship) {
-    var rest = ship.style.transform === 'none' ? '' : ship.style.transform;
-    ship.style.pointerEvents = 'none';
-    ship.style.transform = rest + ' translate(440px,-300px) scale(.6)';
-    var seen = new IntersectionObserver(function (entries) {
-      if (!entries[0].isIntersecting) return;
-      seen.disconnect();
-      ship.style.transition = 'transform 2s cubic-bezier(.2,.7,.2,1)';
-      ship.style.transform = rest || 'none';
-      if (ship.firstElementChild && ship.firstElementChild.animate) {
-        ship.firstElementChild.animate([{ rotate: '-1deg' }, { rotate: '1deg' }],
-          { duration: 3200, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' });
-      }
-    }, { rootMargin: '0px 0px -15% 0px' });
-    seen.observe(ship.parentElement);
+  var ships = all('[data-m="ship"]').map(function (el) {
+    el.style.pointerEvents = 'none';
+    all('[data-m="ship"] img').forEach(function (img) { if (img.decode) img.decode().catch(function () {}); });
+    if (el.animate) {
+      el.animate([{ rotate: '0deg' }, { rotate: '1deg' }],
+        { duration: 1000, direction: 'alternate', iterations: Infinity, easing: 'cubic-bezier(.44,0,.56,1)' });
+    }
+    return { el: el, rest: el.style.transform === 'none' ? '' : el.style.transform };
   });
+
+  var map = null;
+  /* the styles arrive after this script, so the map block is looked up when they are in */
+  function findMap() {
+    var el = document.querySelector('.rs-map');
+    while (el && !(el.hasAttribute('data-n') && getComputedStyle(el).position === 'sticky')) el = el.parentElement;
+    return el;
+  }
+  var mapDrop = size === 'phone' ? 700 : 770;
+
+  function topOf(el) {
+    var y = 0;
+    while (el) { y += el.offsetTop; el = el.offsetParent; }
+    return y;
+  }
+  function between(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+
+  var mapTop = 0, mapHeight = 1;
+  function measure() {
+    ships.forEach(function (s) { s.top = topOf(s.el); s.height = s.el.offsetHeight || 1; });
+    map = map || findMap();
+    if (map) {
+      map.style.position = 'relative';
+      map.style.transform = 'none';
+      var top = map.style.top;
+      map.style.top = '0px';
+      mapTop = topOf(map);
+      mapHeight = map.offsetHeight || 1;
+      map.style.position = '';
+      map.style.top = top;
+    }
+    move();
+  }
+
+  var waiting = false;
+  function move() {
+    waiting = false;
+    var y = window.scrollY, view = window.innerHeight;
+    names.forEach(function (el) { el.style.transform = 'translateX(-50%) translate3d(0,' + y * 0.5 + 'px,0)'; });
+    /* a ship sails in as far as you have scrolled towards it */
+    ships.forEach(function (s) {
+      var left = 1 - between((y + view - s.top) / s.height);
+      s.el.style.transform = s.rest + ' translate3d(' + 440 * left + 'px,' + -300 * left + 'px,0) scale(' + (1 - 0.4 * left) + ')';
+    });
+    if (map) map.style.transform = 'translate3d(0,' + mapDrop * between((y - mapTop) / mapHeight) + 'px,0)';
+  }
+  addEventListener('scroll', function () {
+    if (!waiting) { waiting = true; requestAnimationFrame(move); }
+  }, { passive: true });
+  addEventListener('resize', measure);
+  addEventListener('load', measure);
+  if (window.ResizeObserver) new ResizeObserver(measure).observe(document.getElementById('main'));
+  measure();
 })();
