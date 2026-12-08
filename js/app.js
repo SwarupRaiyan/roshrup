@@ -3,10 +3,6 @@
   var size = Object.keys(sizes).filter(function (k) { return matchMedia(sizes[k]).matches; })[0] || 'phone';
   var root = document.documentElement;
 
-  var sheet = document.createElement('link');
-  sheet.rel = 'stylesheet';
-  sheet.href = 'css/' + size + '.css?v=2';
-  document.head.insertBefore(sheet, document.getElementById('extra'));
   document.body.insertAdjacentHTML('afterbegin', document.getElementById(size).textContent);
   Object.keys(sizes).forEach(function (k) { document.querySelector('script#' + k).remove(); });
   /* a different screen shape has its own layout */
@@ -15,9 +11,10 @@
   function all(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
 
   /* ---------- music and opening screen ---------- */
-  var song = new Audio('media/our-song.mp3');
+  var song = new Audio();
   song.loop = true;
-  song.preload = 'auto';
+  song.preload = 'none';
+  song.src = 'media/our-song.mp3?v=2';
   var pausedByGuest = false;
   var PLAY = '<svg width="18" height="18" viewBox="0 0 24 24" fill="#e2ba72"><path d="M8 5v14l11-7z"/></svg>';
   var PAUSE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="#e2ba72"><rect x="6" y="4" width="4" height="16" rx="1.5"/><rect x="14" y="4" width="4" height="16" rx="1.5"/></svg>';
@@ -47,7 +44,7 @@
   }
   cover.innerHTML = '<div class="rs-words"><div class="rs-small rs-top">The wedding of</div>' +
     '<div class="rs-frame"><img class="rs-pic" alt="Roshni and Swarup" src="images/couple.jpg?v=2">' +
-    '<img class="rs-gold" alt="" src="images/frame.webp"></div>' +
+    '<img class="rs-gold" alt="" src="images/frame' + (size === 'phone' ? '-s' : '') + '.webp"></div>' +
     '<div class="rs-names">Roshni <em>&amp;</em> Swarup</div>' +
     '<div class="rs-small rs-date">25 December 2026</div><button type="button">Open our invitation</button></div>' + petals;
   root.style.overflow = 'hidden';
@@ -60,6 +57,36 @@
     setTimeout(function () { cover.remove(); root.style.overflow = ''; }, 1550);
   };
   document.body.appendChild(cover);
+
+  /* ---------- show the opening only once its pictures have arrived ---------- */
+  function arrived(img) {
+    img.loading = 'eager';
+    return new Promise(function (done) {
+      if (img.complete) return done();
+      img.onload = img.onerror = done;
+    });
+  }
+  var shown = false;
+  function reveal() {
+    if (shown) return;
+    shown = true;
+    var wait = document.getElementById('rs-wait');
+    wait.classList.add('rs-gone');
+    setTimeout(function () { wait.remove(); }, 700);
+    /* now fetch the rest quietly, while the guest is looking at the opening */
+    all('#main img').forEach(function (img) { img.loading = 'eager'; });
+    song.preload = 'auto';
+    song.load();
+  }
+  function ready() {
+    var sky = new Image();
+    sky.src = matchMedia('(min-aspect-ratio: 1/1)').matches ? 'images/sky-wide.webp' : 'images/sky-tall-s.webp';
+    var first = all('#main img').filter(function (img) { return img.getBoundingClientRect().top < window.innerHeight; });
+    var pictures = Array.prototype.slice.call(cover.querySelectorAll('img')).concat(first, [sky]);
+    Promise.all(pictures.map(arrived)).then(reveal);
+  }
+  ready();
+  setTimeout(reveal, 9000);
 
   /* ---------- the opening scene: sky fades in, palace and garden rise ---------- */
   function scene() {
@@ -93,7 +120,6 @@
   var names = all('[data-m="names"]');
   var ships = all('[data-m="ship"]').map(function (el) {
     el.style.pointerEvents = 'none';
-    all('[data-m="ship"] img').forEach(function (img) { if (img.decode) img.decode().catch(function () {}); });
     if (el.animate) {
       el.animate([{ rotate: '0deg' }, { rotate: '1deg' }],
         { duration: 1000, direction: 'alternate', iterations: Infinity, easing: 'cubic-bezier(.44,0,.56,1)' });
@@ -102,7 +128,6 @@
   });
 
   var map = null;
-  /* the styles arrive after this script, so the map block is looked up when they are in */
   function findMap() {
     var el = document.querySelector('.rs-map');
     while (el && !(el.hasAttribute('data-n') && getComputedStyle(el).position === 'sticky')) el = el.parentElement;
@@ -119,6 +144,7 @@
 
   var mapTop = 0, mapHeight = 1;
   function measure() {
+    view = root.clientHeight;
     ships.forEach(function (s) { s.top = topOf(s.el); s.height = s.el.offsetHeight || 1; });
     map = map || findMap();
     if (map) {
@@ -134,22 +160,31 @@
     move();
   }
 
-  var waiting = false;
+  var waiting = false, view = root.clientHeight;
+  function ask() {
+    if (!waiting) { waiting = true; requestAnimationFrame(move); }
+  }
   function move() {
     waiting = false;
-    var y = window.scrollY, view = window.innerHeight;
+    var y = window.scrollY, still = false;
     names.forEach(function (el) { el.style.transform = 'translateX(-50%) translate3d(0,' + y * 0.5 + 'px,0)'; });
     /* a ship sails in as far as you have scrolled towards it */
     ships.forEach(function (s) {
-      var left = 1 - between((y + view - s.top) / s.height);
+      var goal = 1 - between((y + view - s.top) / s.height);
+      /* glide towards the new place, which hides the small steps of a finger scroll */
+      if (s.left === undefined || Math.abs(goal - s.left) < 0.002) s.left = goal;
+      else { s.left += (goal - s.left) * 0.16; still = true; }
+      var left = s.left;
       s.el.style.transform = s.rest + ' translate3d(' + 440 * left + 'px,' + -300 * left + 'px,0) scale(' + (1 - 0.4 * left) + ')';
     });
     if (map) map.style.transform = 'translate3d(0,' + mapDrop * between((y - mapTop) / mapHeight) + 'px,0)';
+    if (still) ask();
   }
-  addEventListener('scroll', function () {
-    if (!waiting) { waiting = true; requestAnimationFrame(move); }
-  }, { passive: true });
-  addEventListener('resize', measure);
+  addEventListener('scroll', ask, { passive: true });
+  var width = window.innerWidth;
+  addEventListener('resize', function () {
+    if (window.innerWidth !== width) { width = window.innerWidth; measure(); }
+  });
   addEventListener('load', measure);
   if (window.ResizeObserver) new ResizeObserver(measure).observe(document.getElementById('main'));
   measure();
