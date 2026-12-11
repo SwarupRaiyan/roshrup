@@ -1,6 +1,6 @@
 #rs-music{position:fixed;top:calc(18px + env(safe-area-inset-top));right:calc(18px + env(safe-area-inset-right));z-index:9999999;width:44px;height:44px;border-radius:50%;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;background:rgba(14,23,49,.92);border:1.5px solid rgba(226,186,114,.85);box-shadow:0 4px 18px rgba(0,0,0,.45)}
-#rs-cover{position:fixed;inset:0;z-index:99999999;cursor:pointer;overflow:hidden;text-align:center;transition:opacity 1s .45s;background:#d9c9a0 url(../images/sky-tall-s.webp) center top/cover no-repeat}
-@media(min-aspect-ratio:1/1){#rs-cover{background-image:url(../images/sky-wide.webp)}}
+#rs-cover{position:fixed;inset:0;z-index:99999999;cursor:pointer;overflow:hidden;text-align:center;transition:opacity 1s .45s;background:url(../images/sky-tall-s.webp) center top/cover no-repeat,linear-gradient(#d9c9a0,#d9c9a0)}
+@media(min-aspect-ratio:1/1){#rs-cover{background-image:url(../images/sky-wide.webp),linear-gradient(#d9c9a0,#d9c9a0)}}
 #rs-cover.rs-open{opacity:0;pointer-events:none}
 #rs-cover .rs-words{position:relative;height:100%;box-sizing:border-box;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:"Cormorant Garamond",Cormorant,serif}
 #rs-cover .rs-small{font-weight:700;font-size:14px;letter-spacing:.36em;text-transform:uppercase;transition:opacity .4s}
@@ -19,9 +19,11 @@
 #rs-cover .rs-petal{position:absolute;top:-8%;pointer-events:none;animation:rs-fall linear infinite}
 @keyframes rs-fall{to{transform:translate3d(60px,118vh,0) rotate(320deg)}}
 html{background:#0e1731}
-#rs-wait{position:fixed;inset:0;z-index:999999999;display:flex;align-items:center;justify-content:center;background:#2f6676;transition:opacity .6s}
+#rs-wait{position:fixed;inset:0;z-index:999999999;display:flex;align-items:center;justify-content:center;background:linear-gradient(#2f6676,#2f6676);transition:opacity .6s}
 #rs-wait img{width:96px;height:96px;animation:rs-breathe 1.4s ease-in-out infinite}
 #rs-wait.rs-gone{opacity:0;pointer-events:none}
 @keyframes rs-breathe{50%{transform:scale(1.1);opacity:.8}}
 
 #rs-contact .rs-one h3.rs-full{font-size:clamp(18px,6.2vw,34px);line-height:1.2;white-space:nowrap}
+#rs-contact .rs-couple{gap:clamp(18px,7vw,110px)}
+#rs-contact .rs-one .rs-role{white-space:nowrap;font-size:clamp(10.5px,3.4vw,13px)}

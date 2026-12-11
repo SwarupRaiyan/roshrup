@@ -10,6 +10,15 @@
 
   function all(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
 
+  /* on screens wider than the 1500px design, scale the whole page up evenly instead of leaving empty sides */
+  var page = document.getElementById('main'), grow = 1;
+  function fit() {
+    if (size !== 'wide') return;
+    grow = Math.max(1, root.clientWidth / 1500);
+    page.style.zoom = grow === 1 ? '' : grow;
+  }
+  fit();
+
   /* ---------- music and opening screen ---------- */
   var song = new Audio();
   song.loop = true;
@@ -43,18 +52,27 @@
       '%;width:' + (18 + i * 7 % 20) + 'px;animation-duration:' + (7 + i % 5) + 's;animation-delay:-' + (i * 1.7).toFixed(1) + 's">';
   }
   cover.innerHTML = '<div class="rs-words"><div class="rs-small rs-top">The wedding of</div>' +
-    '<div class="rs-frame"><img class="rs-pic" alt="Roshni and Swarup" src="images/couple.jpg?v=2">' +
-    '<img class="rs-gold" alt="" src="images/frame' + (size === 'phone' ? '-s' : '') + '.webp"></div>' +
+    '<div class="rs-frame"><img class="rs-pic" alt="Roshni and Swarup" fetchpriority="high" src="images/couple.jpg?v=3">' +
+    '<img class="rs-gold" alt="" fetchpriority="high" src="images/frame' + (size === 'phone' ? '-s' : '') + '.webp"></div>' +
     '<div class="rs-names">Roshni <em>&amp;</em> Swarup</div>' +
     '<div class="rs-small rs-date">25 December 2026</div><button type="button">Open our invitation</button></div>' + petals;
   root.style.overflow = 'hidden';
   cover.onclick = function () {
     cover.onclick = null;
     if (song.paused && !pausedByGuest) song.play();
-    window.scrollTo(0, 0);
-    cover.classList.add('rs-open');
-    scene();
-    setTimeout(function () { cover.remove(); root.style.overflow = ''; }, 1550);
+    /* open as soon as the first screen behind the cover has its pictures (never wait more than 8s) */
+    var opened = false, label = cover.querySelector('button');
+    function open() {
+      if (opened) return;
+      opened = true;
+      window.scrollTo(0, 0);
+      cover.classList.add('rs-open');
+      scene();
+      setTimeout(function () { cover.remove(); root.style.overflow = ''; }, 1550);
+    }
+    (firstReady || Promise.resolve()).then(open);
+    setTimeout(open, 8000);
+    setTimeout(function () { if (!opened) label.textContent = 'Opening…'; }, 200);
   };
   document.body.appendChild(cover);
 
@@ -78,11 +96,14 @@
     song.preload = 'auto';
     song.load();
   }
+  var firstReady = null;
   function ready() {
     var sky = new Image();
     sky.src = matchMedia('(min-aspect-ratio: 1/1)').matches ? 'images/sky-wide.webp' : 'images/sky-tall-s.webp';
+    /* the cover appears as soon as its own pictures are here; the first screen behind it keeps loading meanwhile */
     var first = all('#main img').filter(function (img) { return img.getBoundingClientRect().top < window.innerHeight; });
-    var pictures = Array.prototype.slice.call(cover.querySelectorAll('img')).concat(first, [sky]);
+    firstReady = Promise.all(first.map(arrived));
+    var pictures = Array.prototype.slice.call(cover.querySelectorAll('img')).concat([sky]);
     Promise.all(pictures.map(arrived)).then(reveal);
   }
   ready();
@@ -135,17 +156,19 @@
   }
   var mapDrop = size === 'phone' ? 700 : 770;
 
-  function topOf(el) {
-    var y = 0;
-    while (el) { y += el.offsetTop; el = el.offsetParent; }
-    return y;
-  }
+  function topOf(el) { return el.getBoundingClientRect().top + window.scrollY; }
   function between(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
   var mapTop = 0, mapHeight = 1;
   function measure() {
     view = root.clientHeight;
-    ships.forEach(function (s) { s.top = topOf(s.el); s.height = s.el.offsetHeight || 1; });
+    ships.forEach(function (s) {
+      var was = s.el.style.transform;
+      s.el.style.transform = 'none';
+      s.top = topOf(s.el);
+      s.height = s.el.getBoundingClientRect().height || 1;
+      s.el.style.transform = was;
+    });
     map = map || findMap();
     if (map) {
       map.style.position = 'relative';
@@ -153,7 +176,7 @@
       var top = map.style.top;
       map.style.top = '0px';
       mapTop = topOf(map);
-      mapHeight = map.offsetHeight || 1;
+      mapHeight = map.getBoundingClientRect().height || 1;
       map.style.position = '';
       map.style.top = top;
     }
@@ -167,7 +190,7 @@
   function move() {
     waiting = false;
     var y = window.scrollY, still = false;
-    names.forEach(function (el) { el.style.transform = 'translateX(-50%) translate3d(0,' + y * 0.5 + 'px,0)'; });
+    names.forEach(function (el) { el.style.transform = 'translateX(-50%) translate3d(0,' + y * 0.5 / grow + 'px,0)'; });
     /* a ship sails in as far as you have scrolled towards it */
     ships.forEach(function (s) {
       var goal = 1 - between((y + view - s.top) / s.height);
@@ -183,7 +206,7 @@
   addEventListener('scroll', ask, { passive: true });
   var width = window.innerWidth;
   addEventListener('resize', function () {
-    if (window.innerWidth !== width) { width = window.innerWidth; measure(); }
+    if (window.innerWidth !== width) { width = window.innerWidth; fit(); measure(); }
   });
   addEventListener('load', measure);
   if (window.ResizeObserver) new ResizeObserver(measure).observe(document.getElementById('main'));
