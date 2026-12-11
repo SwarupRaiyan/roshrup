@@ -24,4 +24,4 @@ html{background:#2f6676}
 #rs-wait.rs-gone{opacity:0;pointer-events:none}
 @keyframes rs-breathe{50%{transform:scale(1.1);opacity:.8}}
 
-#rs-contact .rs-one h3.rs-full{font-size:clamp(24px,6.2vw,34px);line-height:1.2;text-wrap:balance}
+#rs-contact .rs-one h3.rs-full{font-size:clamp(18px,6.2vw,34px);line-height:1.2;white-space:nowrap}
